@@ -1,0 +1,85 @@
+---
+- name: Deploy lab4 HTTP service
+  hosts: lab4
+  become: yes
+  vars:
+    service_name: lab4-service
+    service_port: 8000
+    user_name: verkhovaya
+    html_content: |
+      <!DOCTYPE html>
+      <html>
+      <head>
+          <title>Lab4 Service</title>
+      </head>
+      <body>
+          <h1>Verkhovaya Anna</h1>
+      </body>
+      </html>
+
+  tasks:
+    - name: Install required packages
+      apt:
+        name:
+          - python3
+          - curl
+        state: present
+        update_cache: yes
+
+    - name: Create service directory
+      file:
+        path: /opt/lab4-service/html
+        state: directory
+        owner: "{{ user_name }}"
+        group: "{{ user_name }}"
+        mode: '0755'
+
+    - name: Create index html
+      copy:
+        content: "{{ html_content }}"
+        dest: /opt/lab4-service/html/index.html
+        owner: "{{ user_name }}"
+        group: "{{ user_name }}"
+        mode: '0644'
+
+    - name: Copy service.sh
+      copy:
+        src: /home/verkhovaya/lab4-devops/service.sh
+        dest: /opt/lab4-service/service.sh
+        owner: "{{ user_name }}"
+        group: "{{ user_name }}"
+        mode: '0755'
+
+    - name: Copy systemd unit file
+      copy:
+        src: /home/verkhovaya/lab4-devops/lab4-service.service
+        dest: /etc/systemd/system/{{ service_name }}.service
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Reload systemd
+      systemd:
+        daemon_reload: yes
+
+    - name: Enable and start service
+      systemd:
+        name: "{{ service_name }}"
+        enabled: yes
+        state: started
+
+    - name: Wait for service to be ready
+      wait_for:
+        port: "{{ service_port }}"
+        timeout: 10
+
+    - name: Test HTTP endpoint
+      uri:
+        url: "http://localhost:{{ service_port }}/"
+        return_content: yes
+        validate_certs: no
+      register: http_check
+
+    - name: Show HTTP response
+      debug:
+        msg: "{{ http_check.content }}"
