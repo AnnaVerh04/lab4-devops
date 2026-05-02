@@ -1,0 +1,5 @@
+ansible/inventory.ini
+*.retry
+__pycache__/
+*.pyc
+ansible/inventory.ini
